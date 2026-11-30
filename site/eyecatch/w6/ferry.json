@@ -1,0 +1,5 @@
+{"title": "種子島への行き方｜鹿児島から高速船・飛行機で行く打ち上げ観覧の旅", "category": "spot",
+ "headline": "高速船で種子島へ", "sub": "鹿児島から島への行き方", "kicker": "TO TANEGASHIMA",
+ "en": "The last light before the island.", "seed": 6,
+ "composition": {"tone": "dusk", "ground": "sea", "horizon": 0.66, "clouds": {"y0": 0.46, "y1": 0.58, "density": 0.3},
+   "motifs": [{"type": "ferry", "x": 0.66, "size": 1.1}]}}

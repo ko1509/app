@@ -1,0 +1,5 @@
+{"title": "種子島でロケット打ち上げを見る完全ガイド｜見学場・宿・帰りの渋滞", "category": "launch",
+ "headline": "見学場へ、帰り道", "sub": "夜明け前の道と、打ち上げ後の混雑", "kicker": "ROAD TO THE PAD",
+ "en": "Two rivers of light on the road.", "seed": 4,
+ "composition": {"tone": "bluehour", "ground": "hills", "horizon": 0.68, "clouds": {"y0": 0.46, "y1": 0.60, "density": 0.3},
+   "motifs": [{"type": "roadlights", "x0": 0.74, "x1": 0.60, "bend": 0.14, "strength": 1.0}]}}

@@ -820,6 +820,52 @@ class Scene:
         wheels = self._mask(lambda d: [d.ellipse((wxp - wr, base - wr * 2, wxp + wr, base), fill=255) for wxp in (cx - L * .40, cx + L * .32)], .5)
         return img * (1 - wheels[..., None] * .9)
 
+    def m_roadlights(self, img, hz, x0=.12, x1=.62, bend=.18, strength=1.0):
+        """道路を走る車の光の帯（長時間露光）：手前から地平線へ向かう2本の帯。赤い尾灯（遠ざかる）と白いヘッドライト（近づく）。見学場への道・帰り道・交通規制の記事に"""
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        def curve(off):
+            pts = []
+            for i in range(41):
+                t = i / 40; X = W * (x0 + (x1 - x0) * t) + off * (1 - t) ** 1.3 * W * .035; Y = H * .99 + (H * hz + 4 - H * .99) * t ** .75
+                X += W * bend * np.sin(t * 3.14159) * (1 - t) * .6; pts.append((float(X), float(Y)))
+            return pts
+        def layer(pts, wmax, dash):
+            m = Image.new("L", (W, H), 0); d = ImageDraw.Draw(m)
+            for i in range(len(pts) - 1):
+                t = i / (len(pts) - 1); w = max(1, int(wmax * (1 - t) ** 1.2 + 1))
+                if dash and (i % 7 == 3) and i > 24: continue
+                d.line([pts[i], pts[i + 1]], fill=int(255 * (.35 + .65 * (1 - t))), width=w)
+            return np.asarray(m).astype(np.float32) / 255
+        red = layer(curve(-1.0), 26, True); white = layer(curve(1.6), 22, False)
+        glowr = self.blur(red, 9); glow2 = self.blur(white, 9)
+        img = img + (red * .9 + glowr * .9)[..., None] * np.array([1, .12, .06]) * strength + (white * .8 + glow2 * .7)[..., None] * np.array([1, .88, .66]) * strength
+        return img
+
+    def m_cluster(self, img, cx=.60, cy=.30, scale=1.0):
+        """星団（すばるのような青白い散開星団）：明るい青白い星が小さく集まり、まわりにうっすら青い反射星雲。写真のように線で結ばない"""
+        y, x = np.mgrid[0:H, 0:W].astype(np.float32); px, py = W * cx, H * cy; r = 70 * scale
+        rng = np.random.default_rng(88); out = np.zeros((H, W), np.float32)
+        for i in range(12):
+            a = rng.uniform(0, 6.28); d = r * rng.uniform(.05, 1.0) ** .8; sx, sy = px + np.cos(a) * d, py + np.sin(a) * d * .8; b = rng.uniform(.4, 1.0) if i < 7 else rng.uniform(.15, .4)
+            dd = np.sqrt((x - sx) ** 2 + (y - sy) ** 2); out += (np.exp(-dd ** 2 / (2 * (2.0 * scale) ** 2)) * 2.2 + np.exp(-dd / (11 * scale)) * .22) * b
+        neb = np.exp(-(((x - px) / (r * 1.5)) ** 2 + ((y - py) / (r * 1.2)) ** 2)) * self.lowres_noise(20, 14, octaves=3)
+        return img + out[..., None] * np.array([.78, .88, 1.0]) + (neb * .30)[..., None] * np.array([.35, .5, .95])
+
+    def m_ferry(self, img, hz, x=.40, size=1.0, y=None):
+        """高速船（フェリー）：海に浮かぶ船のシルエット、窓の列の暖色の明かり、船首の波、水面にのびる光。島の射場・離島への移動の記事に（地面は海）"""
+        cx = W * x; by = H * ((hz + .045) if y is None else y); L = W * .20 * size; Hh = H * .075 * size
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        hull = self._mask(lambda d: (d.polygon([(cx - L / 2, by - Hh * .45), (cx + L / 2 + L * .10, by - Hh * .45), (cx + L / 2, by), (cx - L / 2 + L * .06, by)], fill=255),
+                                     d.rectangle((cx - L * .38, by - Hh * 1.05, cx + L * .30, by - Hh * .45), fill=255), d.rectangle((cx - L * .20, by - Hh * 1.55, cx + L * .14, by - Hh * 1.05), fill=255)), .7)
+        img = self.put(img, hull, (.016, .02, .032), sky=(.30, .36, .50), rim=5)
+        n = 9; w0 = cx - L * .36; ww = L * .64 / n
+        win = self._mask(lambda d: [d.rectangle((w0 + i * ww + ww * .18, by - Hh * .92, w0 + (i + 1) * ww - ww * .18, by - Hh * .66), fill=255) for i in range(n)], .5)
+        img = img + win[..., None] * np.array([1, .80, .48]) * .9
+        refl = np.exp(-((xx - cx) / (L * .45)) ** 2) * np.clip((yy - by) / (H * .10), 0, 1) * np.exp(-np.clip(yy - by, 0, None) / (H * .06)) * (yy > by)
+        img = img + (refl * .45)[..., None] * np.array([1, .72, .40])
+        wave = np.exp(-(((xx - (cx + L * .55)) / (L * .12)) ** 2 + ((yy - by) / (Hh * .12)) ** 2)) * .6
+        return img + wave[..., None] * np.array([.8, .88, 1])
+
     def m_lighthouse(self, img, hz, x=.78, size=1.0, beam=-1):
         """岬の灯台：崖の上の白い塔と、海へのびる光の帯"""
         cx = W * x; k = size * S / 2; gy = H * hz
@@ -1037,6 +1083,7 @@ class Scene:
             elif k == "planets": img = self.m_planets(img, mo.get("cx", .68), mo.get("cy", .42))
             elif k == "planet": img = self.m_planet(img, mo.get("cx", .66), mo.get("cy", .38), mo.get("kind", "venus"), mo.get("size", 1.0))
             elif k == "eclipse": img = self.m_eclipse(img, mo.get("cx", .70), mo.get("cy", .30), mo.get("r", 90), mo.get("sequence", False))
+            elif k == "cluster": img = self.m_cluster(img, mo.get("cx", .60), mo.get("cy", .30), mo.get("scale", 1.0))
             elif k == "halo": img = self.m_halo(img, mo.get("cx", .50), mo.get("cy", .30), mo.get("r", 230), mo.get("width", 26))
             elif k == "flash": img = self.m_flash(img, mo.get("cx", .30), mo.get("cy", .52), mo.get("size", 1.0), mo.get("strength", 1.0))
             elif k == "crescent": img = self.m_crescent(img, mo.get("cx", .30), mo.get("cy", .40), mo.get("r", 90), mo.get("phase", .22), mo.get("tilt", -28))
@@ -1105,6 +1152,8 @@ class Scene:
             elif k == "lighthouse": img = self.m_lighthouse(img, hz, mo.get("x", .78), mo.get("size", 1.0), mo.get("beam", -1))
             elif k == "antenna": img = self.m_antenna(img, hz, mo.get("x", .70), mo.get("size", 1.0), mo.get("tilt", 35))
             elif k == "shuttlebus": img = self.m_shuttlebus(img, hz, mo.get("x", .60), mo.get("size", 1.0), mo.get("y", .88))
+            elif k == "roadlights": img = self.m_roadlights(img, hz, mo.get("x0", .12), mo.get("x1", .62), mo.get("bend", .18), mo.get("strength", 1.0))
+            elif k == "ferry": img = self.m_ferry(img, hz, mo.get("x", .40), mo.get("size", 1.0), mo.get("y"))
             elif k == "tent": img = self.m_tent(img, hz, mo.get("x", .74), mo.get("size", 1.0), mo.get("y", .90))
             elif k == "hangar": img = self.m_hangar(img, hz, mo.get("x", .70), mo.get("size", 1.0))
             elif k == "exhibit": img = self.m_exhibit(img, hz, mo.get("x", .66), mo.get("size", 1.0), mo.get("model", True))

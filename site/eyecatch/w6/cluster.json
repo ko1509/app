@@ -1,0 +1,5 @@
+{"title": "冬の星空を見に行く｜昴（プレアデス星団）とオリオン座の探し方", "category": "sky",
+ "headline": "冬の星団を探す", "sub": "昴は、肉眼でも小さく集まって見える", "kicker": "WINTER SKY",
+ "en": "A small gathering of blue stars.", "seed": 19,
+ "composition": {"tone": "night", "ground": "mountains", "rough": 130, "horizon": 0.74,
+   "motifs": [{"type": "cluster", "cx": 0.66, "cy": 0.30, "scale": 1.2}]}}
